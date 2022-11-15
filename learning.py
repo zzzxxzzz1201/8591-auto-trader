@@ -6,7 +6,9 @@ import mysql_api
 from pprint import pprint
 import time
 import sys
-
+import os
+from dotenv import load_dotenv
+load_dotenv()
 
 if __name__ == '__main__':
     random.seed()   #隨機時間
