@@ -6,6 +6,20 @@ import re
 import requests
 from bs4 import BeautifulSoup
 from datetime import datetime
+import os
+
+from dotenv import load_dotenv
+load_dotenv()
+
+def extract_account_from_cookies(cookie_str):
+    """從 cookie 字串解析帳號（支援 v3 login_encrypt 和舊版 login_name）"""
+    match = re.search(r'login_encrypt=([^;]+)', cookie_str)
+    if match:
+        return match.group(1).strip()
+    match = re.search(r'login_name=([^;]+)', cookie_str)
+    if match:
+        return match.group(1).strip()
+    return None
 
 def connect(host,database,user,password,charset = 'utf8',port = 3306):
     '''使用方法範例: connect = mysql_connect('localhost','cmdev','root','s12344567')'''
@@ -15,7 +29,7 @@ def connect(host,database,user,password,charset = 'utf8',port = 3306):
     try:
     # 連接 MySQL/MariaDB 資料庫
         connection = mysql.connector.connect(
-        host=host,          # 主機名稱 可以試:"140.118.175.172"            # //localhost是127.0.0.1代表連接自己的電腦(伺服器)
+        host=host,          # 主機名稱            # //localhost是127.0.0.1代表連接自己的電腦(伺服器)
         port = port,
         database=database, # 資料庫名稱 可以試:'a8591'
         user=user,        # 帳號   可以試:'test',
@@ -36,21 +50,24 @@ def connect(host,database,user,password,charset = 'utf8',port = 3306):
             
     except Error as e:
         print("資料庫連接失敗：", e)
+        return None
     finally:
+        if 'cursor' in locals():
             cursor.close()
-            return connection
+    return connection
 
 def select(connection,selcet_str):                   #一般的query也用這個
     '''mysql_api.select(connect,"select * from cmdev.dept")'''
     if(not(isinstance(connection,mysql.connector.connection_cext.CMySQLConnection)and isinstance(selcet_str,str))):
         print("輸入引數型態錯誤")
         return
+    list_data = []
     try:
 
     # 查詢資料庫
         cursor = connection.cursor()
         cursor.execute(selcet_str)
-        list_data = cursor.fetchall() 
+        list_data = cursor.fetchall()
         #print("資料筆數：", cursor.rowcount)
         #pprint(list_data)
 
@@ -58,14 +75,16 @@ def select(connection,selcet_str):                   #一般的query也用這個
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        return list_data
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
+    return list_data
         
 def select_print(connection,selcet_str):                   #一般的query也用這個
     '''mysql_api.select(connect,"select * from cmdev.dept")'''
     if(not(isinstance(connection,mysql.connector.connection_cext.CMySQLConnection)and isinstance(selcet_str,str))):
         print("輸入引數型態錯誤")
         return
+    list_data = []
     try:
 
     # 查詢資料庫
@@ -79,8 +98,9 @@ def select_print(connection,selcet_str):                   #一般的query也用
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        return list_data
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
+    return list_data
 
 def select_get(connection,selcet_str,list_data = []):                   #回傳區域變數不知道會不會有問題 所以改用此方法
     '''mysql_api.select(connect,"select * from cmdev.dept")'''
@@ -92,17 +112,18 @@ def select_get(connection,selcet_str,list_data = []):                   #回傳�
     # 查詢資料庫
         cursor = connection.cursor()
         cursor.execute(selcet_str)
-        temp_data = cursor.fetchall() 
+        temp_data = cursor.fetchall()
         print("資料筆數：", cursor.rowcount)
         for i in range(0,len(temp_data)):
-          list_data.append(temp_data[i])  
+          list_data.append(temp_data[i])
 
 
     except Error as e:
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
         #print(id(list_data))
         #return list_data
 
@@ -115,7 +136,7 @@ def insert(connection,selcet_str):
     try:
 
     # 查詢資料庫
-    
+
         cursor = connection.cursor()
         cursor.execute(selcet_str)
         connection.commit()
@@ -124,7 +145,8 @@ def insert(connection,selcet_str):
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
 
     #此為特別寫法(佔位符p213) sql = "INSERT INTO persons (name, age, city) VALUES (%s, %s, %s);"
     #new_data = ("Jack", 13, "Kaohsiung")
@@ -140,7 +162,7 @@ def update(connection,selcet_str):
     try:
 
     # 查詢資料庫
-    
+
         cursor = connection.cursor()
         cursor.execute(selcet_str)
         connection.commit()
@@ -149,7 +171,8 @@ def update(connection,selcet_str):
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
 
 def delete(connection,selcet_str):
     '''mysql_api.select(connect,INSERT INTO persons (name, age, city) VALUES (%s, %s, %s);)'''
@@ -160,7 +183,7 @@ def delete(connection,selcet_str):
     try:
 
     # 查詢資料庫
-    
+
         cursor = connection.cursor()
         cursor.execute(selcet_str)
         connection.commit()
@@ -169,7 +192,8 @@ def delete(connection,selcet_str):
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
 
 def serial_generation(connect,num):
     import random
@@ -207,6 +231,7 @@ def print_alive_serial(connection,selcet_str):   #印出目前的有效序號
     if (not (isinstance(connection, mysql.connector.connection_cext.CMySQLConnection) and isinstance(selcet_str, str))):
         print("輸入引數型態錯誤")
         return
+    list_data = []
     try:
 
         # 查詢資料庫
@@ -224,13 +249,15 @@ def print_alive_serial(connection,selcet_str):   #印出目前的有效序號
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        return list_data
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
+    return list_data
 
 
 
-def load_serial_to_database(connect,serial_list_file ='C:\\Users\\USER\\Desktop\\python_program\\Mysql_function\\item.txt'):#輸入序號清單到資料庫
+def load_serial_to_database(connect,serial_list_file = os.getenv("item")):#輸入序號清單到資料庫
     '''輸入序號清單到資料庫'''
+    pprint(serial_list_file)
     with open(serial_list_file,'rt',encoding='utf-8') as fin:
         try:
             cursor = connect.cursor()
@@ -264,7 +291,8 @@ def get_table_info(connection,table_str):
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
 
 def get_database_info(connection):
     '''table_str是表格名稱'''
@@ -285,7 +313,8 @@ def get_database_info(connection):
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
+        if 'cursor' in locals():
+            cursor.close()
 
 def show_create_database(connection,table_str):
     '''table_str是表格名稱'''
@@ -305,8 +334,9 @@ def show_create_database(connection,table_str):
         print("資料庫連接失敗或輸入sql敘述有誤：", e)
 
     finally:
-        cursor.close()
-def set_store(connect,cookie_content,title , price,num,item_list = None,server ='艾麗亞',number_of_groups = 1 ): #創建賣場
+        if 'cursor' in locals():
+            cursor.close()
+def set_store(connect,cookie_content,title , price,num,item_list = None,server ='艾麗亞',number_of_groups = 1, account = None ): #創建賣場
     '''number_of_groups 每筆交易物品數量'''
     if item_list is None:
         item_list = []
@@ -352,9 +382,11 @@ def set_store(connect,cookie_content,title , price,num,item_list = None,server =
             return
     content = "此單為 %s\n\n序號到期日：只要這張單子能下標都視為當日可以使用\n\n若【購買當日】發生序號過期問題,經查證後會無條件退費給買家,可不必擔心後續產生的問題\n\n下單後請盡速儲值並完成領收"%title
     server_dict = {'艾麗亞':862,'普力特':863,'琉德':883,'優伊娜':913,'愛麗西亞':944,'殺人鯨':984,'燃燒':32496,'Reboot':19860,'其他':860}
-    first = re.search('login_name=', cookie_content)
-    rear = re.search(';', cookie_content[first.end():])
-    account = cookie_content[first.end():first.end() + rear.end()]
+    if account is None:
+        account = extract_account_from_cookies(cookie_content)
+    if account is None:
+        print("無法從 cookie 中解析帳號")
+        return
     test_header = {"cookie": cookie_content,
                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/83.0.4103.61 Safari/537.36"}
     form_data = {'server_id': server_dict[server],#伺服器
@@ -420,7 +452,7 @@ def set_store(connect,cookie_content,title , price,num,item_list = None,server =
             insert(connect,"insert into production_name_to_serial values(\'%s\',\'%d\',\'%d\')"%(title,price,number_of_groups))#創建標題對應雙品資料
             for x in item_list:
                 insert(connect,"insert into product_name_sell_item values(\'%s\',\'%s\')"%(title,x))#創建該標題對應的item
-        insert(connect,"insert into store(store_id,account_8591,product_name,in_stock) values(\'%s\',\'%s\',\'%s\',%d)"%(store_id,"a123456789",title,num)) #一般來說account要取代"a123456789"
+        insert(connect,"insert into store(store_id,account_8591,product_name,in_stock) values(\'%s\',\'%s\',\'%s\',%d)"%(store_id,account,title,num))
         for i in item_list:
             update(connect,"update alive_serial_number set be_used = 1 where item = \'%s\' && be_used = 0 limit %d"%(i,number_of_groups*num))
         print('建立的商品編號是:',store_id)
@@ -580,8 +612,10 @@ def confirm_transaction(item_id,cookie_content):#案已給商品
     resp = requests.post(url, headers=test_header, data=format_data)  # 會回傳一個新的url
     result = BeautifulSoup(resp.text, 'html5lib')
 
-def get_finish(connect,cookie_content,last_finish_item_id,unreceive_list):#檢查買家已領收商品
+def get_finish(connect,cookie_content,last_finish_item_id,unreceive_list,account = None):#檢查買家已領收商品
     '''檢查買家已領收商品'''
+    if account is None:
+        account = extract_account_from_cookies(cookie_content)
     url = "https://www.8591.com.tw/userCenter-deal.html?do=sell&type=3"
     test_header = {"cookie": cookie_content,
                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/83.0.4103.61 Safari/537.36"}
@@ -606,14 +640,16 @@ def get_finish(connect,cookie_content,last_finish_item_id,unreceive_list):#檢�
             insert(connect,"insert into finish_serial_number(item_id,item,serial,buyer) select item_id,item,serial,buyer from transmit_serial_number where item_id = \'{}\'".format(j))
             update(connect, "update finish_serial_number set finish_time = \'{}\' where item_id = \'{}\'".format(target_item[j], j))
             update(connect, "update transaction_record set state = 1 where item_id = \'{}\'".format(j))
-            update(connect,"update account_8591 set last_finish_item_id = \'{}\' where account = 'a123456789'".format(j))  # user name之後要改
+            update(connect,"update account_8591 set last_finish_item_id = \'{}\' where account = '{}'".format(j, account))
             print("(已完成交易)--->", "商品編號:", j, ' ', "領收時間: ", target_item[j])  # 更改未領收表格的資料改成已領收或取消
     if not has_transaction:
         print("沒有已領收商品")
     return last_finish_item_id
 
-def get_cancel(connect,cookie_content,last_cancel_item_id,unreceive_list):#檢查買家已取消商品
+def get_cancel(connect,cookie_content,last_cancel_item_id,unreceive_list,account = None):#檢查買家已取消商品
     '''檢查買家已取消商品'''
+    if account is None:
+        account = extract_account_from_cookies(cookie_content)
     url = "https://www.8591.com.tw/userCenter-deal.html?do=sell&type=4"
     test_header = {"cookie": cookie_content,
                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/83.0.4103.61 Safari/537.36"}
@@ -637,7 +673,7 @@ def get_cancel(connect,cookie_content,last_cancel_item_id,unreceive_list):#檢�
             insert(connect,"insert into cancel_serial_number(item_id,item,serial,buyer) select item_id,item,serial,buyer from transmit_serial_number where item_id = \'{}\'".format(j))
             update(connect,"update cancel_serial_number set finish_time = \'{}\' where item_id = \'{}\'".format(target_item[j], j))
             update(connect,"update transaction_record set state = 1 where item_id = \'{}\'".format(j))
-            update(connect,"update account_8591 set last_cancel_item_id = \'{}\' where account = 'a123456789'".format(j))#user name之後要改
+            update(connect,"update account_8591 set last_cancel_item_id = \'{}\' where account = '{}'".format(j, account))
             print("(已取消交易)--->", "商品編號:", j, ' ', "取消時間: ", target_item[j])   #更改未領收表格的資料改成已領收或取消
     if not has_transaction:
         print("沒有已取消商品")
